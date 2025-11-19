@@ -1,0 +1,8 @@
+# Backend Ignores
+backend/node_modules/
+backend/.env
+
+# Frontend Ignores
+frontend/build/
+frontend/.dart_tool/
+frontend/.idea/
