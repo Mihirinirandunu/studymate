@@ -228,7 +228,7 @@ class _StudyTimerWidgetState extends State<StudyTimerWidget> {
                 ElevatedButton.icon(
                   onPressed: _startTimer,
                   icon: HugeIcon(
-                    icon: HugeIcons.strokeRoundedPlay, 
+                    icon: HugeIcons.strokeRoundedPlay,
                     size: 20,
                     color: Colors.white,
                   ),
@@ -243,7 +243,7 @@ class _StudyTimerWidgetState extends State<StudyTimerWidget> {
                 ElevatedButton.icon(
                   onPressed: _pauseTimer,
                   icon: HugeIcon(
-                    icon: HugeIcons.strokeRoundedPause, 
+                    icon: HugeIcons.strokeRoundedPause,
                     size: 20,
                     color: Colors.white,
                   ),

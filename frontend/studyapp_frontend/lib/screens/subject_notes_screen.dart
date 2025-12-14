@@ -2,7 +2,7 @@ import 'dart:io';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-
+import 'package:hugeicons/hugeicons.dart';
 import '../models/resource_model.dart';
 import '../services/resource_service.dart';
 import '../widgets/resource_card.dart';
@@ -172,7 +172,11 @@ class _SubjectNotesScreenState extends State<SubjectNotesScreen> {
             Text(widget.subjectName),
             if (!_isOnline) ...[
               const SizedBox(width: 8),
-              const Icon(Icons.wifi_off, size: 16, color: Colors.orange),
+              const HugeIcon(
+                icon: HugeIcons.strokeRoundedWifiOff01,
+                color: Colors.orange,
+                size: 16,
+              ),
               const SizedBox(width: 4),
               const Text('Offline', style: TextStyle(fontSize: 12)),
             ],
@@ -201,7 +205,10 @@ class _SubjectNotesScreenState extends State<SubjectNotesScreen> {
                   child: TextField(
                     decoration: InputDecoration(
                       hintText: 'Search resources...',
-                      prefixIcon: const Icon(Icons.search),
+                      prefixIcon: const HugeIcon(
+                        icon: HugeIcons.strokeRoundedSearch01,
+                        color: Colors.black,
+                      ),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(25),
                       ),
@@ -237,12 +244,11 @@ class _SubjectNotesScreenState extends State<SubjectNotesScreen> {
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Icon(
-                                Icons.folder_open,
-                                size: 64,
-                                color: Colors.grey,
+                              HugeIcon(
+                                icon: HugeIcons.strokeRoundedFolderOpen,
+                                size: 20,
+                                color: Colors.black54,
                               ),
-                              SizedBox(height: 16),
                               Text(
                                 'No resources found',
                                 style: TextStyle(
@@ -273,7 +279,10 @@ class _SubjectNotesScreenState extends State<SubjectNotesScreen> {
             ),
       floatingActionButton: FloatingActionButton(
         onPressed: () => _showAddEditResourceDialog(),
-        child: const Icon(Icons.add),
+        child: const HugeIcon(
+          icon: HugeIcons.strokeRoundedAdd01,
+          color: Colors.black,
+        ),
       ),
     );
   }
@@ -500,7 +509,7 @@ class _AddEditResourceDialogState extends State<AddEditResourceDialog> {
                     value: type,
                     child: Row(
                       children: [
-                        Icon(type.icon, color: type.color),
+                        HugeIcon(icon: type.icon, color: type.color, size: 22),
                         const SizedBox(width: 8),
                         Text(type.displayName),
                       ],
@@ -517,7 +526,10 @@ class _AddEditResourceDialogState extends State<AddEditResourceDialog> {
                 const SizedBox(height: 16),
                 ElevatedButton.icon(
                   onPressed: _isUploading ? null : _pickFile,
-                  icon: const Icon(Icons.attach_file),
+                  icon: HugeIcon(
+                    icon: HugeIcons.strokeRoundedAttachment,
+                    color: Colors.black,
+                  ),
                   label: const Text('Select File'),
                 ),
                 if (_selectedFile != null) ...[

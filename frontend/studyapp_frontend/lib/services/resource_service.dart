@@ -10,12 +10,14 @@ import '../models/resource_model.dart';
 import './api_service.dart';
 
 class ResourceService {
-  static String get baseUrl => AppConfig.baseUrl;
+  static Future<String> get _baseUrl async {
+    return await AppConfig.baseUrl;
+  }
 
   static Future<bool> testServerConnection() async {
     try {
       final response = await http
-          .get(Uri.parse('$baseUrl'), headers: await _getHeaders())
+          .get(Uri.parse('$_baseUrl'), headers: await _getHeaders())
           .timeout(Duration(seconds: 10));
 
       return response.statusCode == 200;
@@ -36,7 +38,7 @@ class ResourceService {
       final headers = await _getHeaders();
 
       final response = await http.get(
-        Uri.parse('$baseUrl/resources/subject/$subjectId'),
+        Uri.parse('$_baseUrl/resources/subject/$subjectId'),
         headers: headers,
       );
 
@@ -66,7 +68,7 @@ class ResourceService {
   ) async {
     final headers = await _getHeaders();
     final response = await http.get(
-      Uri.parse('$baseUrl/resources/subject/$subjectId/search?q=$query'),
+      Uri.parse('$_baseUrl/resources/subject/$subjectId/search?q=$query'),
       headers: headers,
     );
 
@@ -84,7 +86,7 @@ class ResourceService {
   static Future<Resource> createResource(Resource resource) async {
     final headers = await _getHeaders();
     final response = await http.post(
-      Uri.parse('$baseUrl/resources'),
+      Uri.parse('$_baseUrl/resources'),
       headers: headers,
       body: json.encode(resource.toJson()),
     );
@@ -100,7 +102,7 @@ class ResourceService {
   static Future<Resource> updateResource(Resource resource) async {
     final headers = await _getHeaders();
     final response = await http.put(
-      Uri.parse('$baseUrl/resources/${resource.id}'),
+      Uri.parse('$_baseUrl/resources/${resource.id}'),
       headers: headers,
       body: json.encode(resource.toJson()),
     );
@@ -116,7 +118,7 @@ class ResourceService {
   static Future<void> deleteResource(String resourceId) async {
     final headers = await _getHeaders();
     final response = await http.delete(
-      Uri.parse('$baseUrl/resources/$resourceId'),
+      Uri.parse('$_baseUrl/resources/$resourceId'),
       headers: headers,
     );
 
@@ -152,9 +154,12 @@ class ResourceService {
       print('🔴 DEBUG: - Size: ${file.size}');
       print('🔴 DEBUG: - Path: ${file.path}');
       print('🔴 DEBUG: - Bytes available: ${file.bytes != null}');
-      print('🔴 DEBUG: Server URL: $baseUrl/upload');
+      print('🔴 DEBUG: Server URL: $_baseUrl/upload');
 
-      var request = http.MultipartRequest('POST', Uri.parse('$baseUrl/upload'));
+      var request = http.MultipartRequest(
+        'POST',
+        Uri.parse('$_baseUrl/upload'),
+      );
 
       // Add headers
       request.headers['Authorization'] = 'Bearer $token';

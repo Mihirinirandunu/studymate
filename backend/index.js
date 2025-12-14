@@ -11,7 +11,7 @@ const authMiddleware = require('./authMiddleware');
 const Note = require('./models/Resource'); 
 const User = require('./User');
 const Subject = require('./subjectModel')
-
+const studyRoutes = require('./routes/studyRoutes');
 const JWT_SECRET = 'seebWABdCdgGcmqy'; 
 
 const app = express();
@@ -21,7 +21,7 @@ app.use(express.json());
 
 app.use('/api/resources', require('./routes/resources'));
 app.use('/api/upload', require('./routes/upload'));
-
+app.use('/api/study', require('./routes/studyRoutes'))
 
 app.use('/uploads', express.static('uploads'));
 

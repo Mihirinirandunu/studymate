@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:hugeicons/hugeicons.dart';
 import '../models/resource_model.dart';
 import '../services/file_viewer_service.dart';
 
@@ -93,8 +94,8 @@ class ResourceCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Icon(
-                    resource.type.icon,
+                  HugeIcon(
+                    icon: resource.type.icon,
                     color: resource.type.color,
                     size: 24,
                   ),
@@ -120,7 +121,10 @@ class ResourceCard extends StatelessWidget {
                       PopupMenuItem(
                         child: const Row(
                           children: [
-                            Icon(Icons.edit, size: 20),
+                            HugeIcon(
+                              icon: HugeIcons.strokeRoundedEdit01,
+                              color: Colors.black,
+                            ),
                             SizedBox(width: 8),
                             Text('Edit'),
                           ],
@@ -130,7 +134,10 @@ class ResourceCard extends StatelessWidget {
                       PopupMenuItem(
                         child: const Row(
                           children: [
-                            Icon(Icons.delete, color: Colors.red, size: 20),
+                            HugeIcon(
+                              icon: HugeIcons.strokeRoundedDelete01,
+                              color: Colors.red,
+                            ),
                             SizedBox(width: 8),
                             Text('Delete'),
                           ],

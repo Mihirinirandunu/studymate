@@ -6,7 +6,7 @@ import 'package:studyapp_frontend/screens/subject_notes_screen.dart';
 import 'package:studyapp_frontend/services/api_service.dart';
 import 'package:studyapp_frontend/screens/login_screen.dart';
 import 'package:studyapp_frontend/services/storage_service.dart';
-import 'package:studyapp_frontend/screens/timetable_screen.dart';
+import 'package:studyapp_frontend/screens/tasks_screen.dart';
 import 'package:studyapp_frontend/screens/groups_screen.dart';
 import 'package:studyapp_frontend/screens/profile_screen.dart';
 
@@ -31,27 +31,43 @@ class _SubjectsScreenState extends State<SubjectsScreen> {
   @override
   void initState() {
     super.initState();
-    _refreshSubjects();
-    {
-      setState(() {
-        _subjectsFuture = apiService.getSubjects().then((subjects) {
-          // Update filtered subjects when refreshing
-          _filteredSubjects = _sortSubjects(subjects);
-          return subjects;
-        });
-      });
-    }
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await ApiService.debugToken();
+      _refreshSubjects();
+    });
 
-    _subjectsFuture.then((subjects) {
-      setState(() {
-        _filteredSubjects = _sortSubjects(subjects);
-      });
+    setState(() {
+      _subjectsFuture = ApiService.getSubjects()
+          .then((subjects) {
+            _filteredSubjects = _sortSubjects(subjects);
+            return subjects;
+          })
+          .catchError((error) {
+            print('🔥 ERROR loading subjects: $error');
+
+            // If token is invalid, clear it and redirect to login
+            if (error.toString().contains('Token') ||
+                error.toString().contains('401') ||
+                error.toString().contains('Unauthorized')) {
+              // Clear invalid token
+              StorageService.deleteToken().then((_) {
+                if (mounted) {
+                  // Navigate to login screen
+                  Navigator.of(context).pushAndRemoveUntil(
+                    MaterialPageRoute(builder: (context) => LoginScreen()),
+                    (route) => false,
+                  );
+                }
+              });
+            }
+            throw error;
+          });
     });
   }
 
   void _refreshSubjects() {
     setState(() {
-      _subjectsFuture = apiService.getSubjects();
+      _subjectsFuture = ApiService.getSubjects();
     });
   }
 
@@ -75,7 +91,7 @@ class _SubjectsScreenState extends State<SubjectsScreen> {
               onPressed: () async {
                 if (subjectNameController.text.isNotEmpty) {
                   try {
-                    await apiService.createSubject(subjectNameController.text);
+                    await ApiService.createSubject(subjectNameController.text);
                     Navigator.pop(context);
                     _refreshSubjects();
                   } catch (e) {
@@ -107,7 +123,7 @@ class _SubjectsScreenState extends State<SubjectsScreen> {
             onPressed: () async {
               Navigator.pop(context); // Close confirmation dialog
               try {
-                await apiService.deleteSubject(subjectId);
+                await ApiService.deleteSubject(subjectId);
 
                 _refreshSubjects();
 
@@ -141,7 +157,7 @@ class _SubjectsScreenState extends State<SubjectsScreen> {
     return CustomScrollView(
       slivers: [
         SliverAppBar(
-          backgroundColor: const Color.fromARGB(255, 123, 102, 215),
+          backgroundColor: const Color.fromARGB(255, 60, 145, 249),
           expandedHeight: 150.0,
           floating: false,
           pinned: true,
@@ -151,7 +167,7 @@ class _SubjectsScreenState extends State<SubjectsScreen> {
             title: const Text(
               'My Subjects',
               style: TextStyle(
-                color: Colors.black,
+                color: Color.fromARGB(255, 251, 250, 250),
                 fontWeight: FontWeight.bold,
                 fontSize: 24,
               ),
@@ -196,11 +212,11 @@ class _SubjectsScreenState extends State<SubjectsScreen> {
                 }
 
                 return ListView.builder(
-                  itemCount: subjectsToShow.length, // Changed this
+                  itemCount: subjectsToShow.length,
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
                   itemBuilder: (context, index) {
-                    Subject subject = subjectsToShow[index]; // Changed this
+                    Subject subject = subjectsToShow[index];
                     return _buildSubjectCard(subject);
                   },
                 );
@@ -224,7 +240,7 @@ class _SubjectsScreenState extends State<SubjectsScreen> {
             decoration: InputDecoration(
               hintText: 'search for subject',
               prefixIcon: HugeIcon(
-                icon: HugeIcons.strokeRoundedSearch01, // Search icon
+                icon: HugeIcons.strokeRoundedSearch01,
                 size: 20,
                 color: Colors.grey,
               ),
@@ -307,6 +323,7 @@ class _SubjectsScreenState extends State<SubjectsScreen> {
     return Card(
       elevation: 2,
       shadowColor: Colors.black12,
+      color: Color.fromARGB(255, 180, 190, 237).withOpacity(0.5),
       margin: const EdgeInsets.only(bottom: 16),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       child: ListTile(
@@ -314,12 +331,12 @@ class _SubjectsScreenState extends State<SubjectsScreen> {
         leading: CircleAvatar(
           backgroundColor: const Color.fromARGB(
             255,
-            199,
-            206,
-            236,
+            188,
+            198,
+            243,
           ).withOpacity(0.5),
           child: HugeIcon(
-            icon: HugeIcons.strokeRoundedBookOpen01, // Book icon for subject
+            icon: HugeIcons.strokeRoundedBookOpen01,
             size: 20,
             color: Colors.black54,
           ),
@@ -447,9 +464,9 @@ class _SubjectsScreenState extends State<SubjectsScreen> {
         currentIndex: _currentIndex,
         onTap: (index) => setState(() => _currentIndex = index),
         type: BottomNavigationBarType.fixed,
-        backgroundColor: const Color.fromARGB(255, 109, 89, 196),
-        selectedItemColor: const Color.fromARGB(255, 62, 167, 184),
-        unselectedItemColor: const Color.fromARGB(255, 117, 117, 117),
+        backgroundColor: const Color.fromARGB(255, 116, 138, 250),
+        selectedItemColor: const Color.fromARGB(255, 195, 240, 247),
+        unselectedItemColor: const Color.fromARGB(255, 117, 187, 252),
         selectedLabelStyle: const TextStyle(fontWeight: FontWeight.w500),
         items: const [
           BottomNavigationBarItem(
@@ -498,7 +515,7 @@ class _SubjectsScreenState extends State<SubjectsScreen> {
       case 1:
         return PlannerScreen();
       case 2:
-        return const TimetableScreen();
+        return TasksScreen();
       case 3:
         return const GroupsScreen();
       case 4:
