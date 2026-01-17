@@ -6,6 +6,8 @@ import 'package:provider/provider.dart' show ChangeNotifierProvider, Consumer;
 import 'package:studyapp_frontend/services/timer_service.dart';
 
 class StudyTimerWidget extends StatefulWidget {
+  const StudyTimerWidget({super.key});
+
   @override
   _StudyTimerWidgetState createState() => _StudyTimerWidgetState();
 }
@@ -108,6 +110,7 @@ class _StudyTimerWidgetState extends State<StudyTimerWidget> {
     return 1 - (_seconds / totalSeconds);
   }
 
+  @override
   Widget build(BuildContext context) {
     print("🏗️ Building SimpleStudyTimer UI");
 

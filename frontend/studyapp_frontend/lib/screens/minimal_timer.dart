@@ -5,6 +5,8 @@ import 'package:confetti/confetti.dart';
 import 'package:studyapp_frontend/services/study_service.dart';
 
 class WorkingTimerV3 extends StatefulWidget {
+  const WorkingTimerV3({super.key});
+
   @override
   _WorkingTimerV3State createState() => _WorkingTimerV3State();
 }
@@ -508,7 +510,7 @@ class _WorkingTimerV3State extends State<WorkingTimerV3> {
                   ),
                   SizedBox(height: 5),
                   Text(
-                    '${_completedSessions}/3 sessions completed',
+                    '$_completedSessions/3 sessions completed',
                     style: TextStyle(fontSize: 12, color: Colors.grey[600]),
                   ),
                 ],

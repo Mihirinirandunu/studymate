@@ -1,3 +1,6 @@
+import 'dart:typed_data';
+import 'dart:ui';
+
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
 import 'package:timezone/data/latest.dart' as tz;
@@ -120,25 +123,32 @@ class NotificationService {
 
       tz.initializeTimeZones();
 
-      // Convert to local timezone
-      final localScheduledDate = scheduledDate.toLocal();
-      print('🔔 Local scheduled time: $localScheduledDate');
+      // Force Sri Lanka timezone (Asia/Colombo)
+      final location = tz.getLocation('Asia/Colombo');
+      print('🔔 Forcing timezone: ${location.name}');
 
-      // Convert to timezone datetime
-      final tz.TZDateTime scheduledTime = tz.TZDateTime.from(
-        localScheduledDate,
-        tz.local,
-      );
-      final tz.TZDateTime now = tz.TZDateTime.now(tz.local);
+      // Debug current time in various timezones
+      print('🔔 Current UTC time: ${DateTime.now().toUtc()}');
+      print('🔔 Current local time: ${DateTime.now()}');
+      print('🔔 Current Asia/Colombo: ${tz.TZDateTime.now(location)}');
 
-      print('🔔 Scheduled time (tz): $scheduledTime');
-      print('🔔 Current time (tz): $now');
+      // Convert scheduledDate to Asia/Colombo timezone
+      final scheduledLocal = scheduledDate.toLocal();
+      print('🔔 Scheduled time (local): $scheduledLocal');
+
+      // Create TZDateTime in Asia/Colombo timezone
+      final scheduledTime = tz.TZDateTime.from(scheduledLocal, location);
+      final now = tz.TZDateTime.now(location);
+
+      print('🔔 Scheduled time (Asia/Colombo): $scheduledTime');
+      print('🔔 Current time (Asia/Colombo): $now');
+      print('🔔 Time difference: ${scheduledTime.difference(now)}');
       print('🔔 Is in future? ${scheduledTime.isAfter(now)}');
 
       // Check if it's in the future
       if (scheduledTime.isBefore(now)) {
-        print('⚠️ Time is in the past, scheduling for 5 seconds from now');
-        final newTime = now.add(Duration(seconds: 5));
+        print('⚠️ Time is in the past, scheduling for 1 minute from now');
+        final newTime = now.add(const Duration(minutes: 1));
         await _scheduleNotification(
           id: id,
           title: title,
@@ -159,12 +169,18 @@ class NotificationService {
       );
 
       print('✅ Notification scheduled successfully!');
-
-      // Log pending notifications for debugging
-      await _logPendingNotifications();
+      print('✅ Will trigger at: $scheduledTime');
     } catch (e) {
       print('💥 Error scheduling notification: $e');
       print('💥 Stack trace: ${e.toString()}');
+
+      // Try to show an error notification
+      try {
+        await showImmediateNotification(
+          title: 'Reminder Error',
+          body: 'Could not set reminder for $title',
+        );
+      } catch (_) {}
     }
   }
 
@@ -176,31 +192,45 @@ class NotificationService {
     String? payload,
   }) async {
     print('🔔 Scheduling notification for: $scheduledTime');
+    print('🔔 Current device time: ${DateTime.now()}');
 
     await notifications.zonedSchedule(
       id,
       title,
       body,
       scheduledTime,
-      const NotificationDetails(
+      NotificationDetails(
         android: AndroidNotificationDetails(
-          'task_reminder_channel', // channel id
-          'Task Reminders', // channel name
+          'task_reminder_channel',
+          'Task Reminders',
           channelDescription: 'Reminders for your study tasks',
           importance: Importance.max,
+          priority: Priority.high,
           playSound: true,
+          sound: const RawResourceAndroidNotificationSound('notification'),
           enableVibration: true,
+          vibrationPattern: Int64List.fromList([0, 500, 250, 500]),
+          autoCancel: true,
+          showWhen: true,
+          when: scheduledTime.millisecondsSinceEpoch,
+          timeoutAfter: 60000,
+          styleInformation: BigTextStyleInformation(body),
+          colorized: true,
+          color: const Color.fromARGB(255, 0, 122, 255),
         ),
         iOS: DarwinNotificationDetails(
           sound: 'default',
           presentAlert: true,
           presentBadge: true,
           presentSound: true,
+          badgeNumber: 1,
         ),
       ),
       uiLocalNotificationDateInterpretation:
           UILocalNotificationDateInterpretation.absoluteTime,
       androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+      androidAllowWhileIdle: true,
+      matchDateTimeComponents: DateTimeComponents.time,
       payload: payload,
     );
 
@@ -275,5 +305,35 @@ class NotificationService {
     } catch (e) {
       print('❌ Error logging pending notifications: $e');
     }
+  }
+
+  static void debugTimezoneInfo() {
+    print('🌍 TIMEZONE DEBUG INFO:');
+    print('🌍 Device local time: ${DateTime.now()}');
+    print('🌍 Device UTC time: ${DateTime.now().toUtc()}');
+    print('🌍 Device timezone name: ${DateTime.now().timeZoneName}');
+    print('🌍 Device timezone offset: ${DateTime.now().timeZoneOffset}');
+
+    try {
+      tz.initializeTimeZones();
+      final timezones = ['UTC', 'Asia/Colombo', 'Asia/Kolkata', tz.local.name];
+
+      for (var tzName in timezones) {
+        try {
+          final location = tz.getLocation(tzName);
+          final now = tz.TZDateTime.now(location);
+          print('🌍 $tzName: $now');
+        } catch (e) {
+          print('🌍 Error getting $tzName: $e');
+        }
+      }
+      print('🌍 Available locations:');
+      print('🌍 - UTC: ${tz.getLocation('UTC').name}');
+      print('🌍 - Asia/Colombo: ${tz.getLocation('Asia/Colombo').name}');
+      print('🌍 - Local: ${tz.local.name}');
+    } catch (e) {
+      print('🌍 TZ Error: $e');
+    }
+    print('🌍 END TIMEZONE DEBUG ======================\n');
   }
 }

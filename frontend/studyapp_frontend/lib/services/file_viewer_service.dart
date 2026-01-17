@@ -1,9 +1,10 @@
+import 'package:studyapp_frontend/config.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/material.dart';
 import '../models/resource_model.dart';
 
 class FileViewerService {
-  static const String baseUrl = 'http://192.168.1.21:3002';
+  static String get _baseUrl => AppConfig.baseUrl;
 
   // Smart file opening based on type and future AI features
   static Future<void> openFile({
@@ -11,9 +12,13 @@ class FileViewerService {
     required BuildContext context,
     bool forAiProcessing = false,
   }) async {
-    final fileUrl = '$baseUrl${resource.fileUrl}';
-    
-    print('🔴 DEBUG: Opening file for ${forAiProcessing ? 'AI processing' : 'viewing'}');
+    final fileUrl = resource.fileUrl!.startsWith('http')
+        ? resource.fileUrl!
+        : '$_baseUrl${resource.fileUrl}';
+
+    print(
+      '🔴 DEBUG: Opening file for ${forAiProcessing ? 'AI processing' : 'viewing'}',
+    );
     print('🔴 DEBUG: File type: ${resource.type}, MIME: ${resource.mimeType}');
 
     // For AI processing - download and return file path
@@ -38,30 +43,38 @@ class FileViewerService {
   }
 
   // For AI Processing - Download file locally
-  static Future<String> _downloadForAiProcessing(Resource resource, String fileUrl) async {
+  static Future<String> _downloadForAiProcessing(
+    Resource resource,
+    String fileUrl,
+  ) async {
     // This will be used by your AI summarizer and RAG chatbot
     print('🔴 DEBUG: Downloading file for AI processing: ${resource.name}');
-    
+
     // TODO: Implement file download logic for AI processing
     // Return local file path for AI services to use
     return fileUrl; // Temporary - replace with actual download logic
   }
 
   // Image Viewer - In-app for better UX
-  static Future<void> _openImage(Resource resource, String fileUrl, BuildContext context) async {
+  static Future<void> _openImage(
+    Resource resource,
+    String fileUrl,
+    BuildContext context,
+  ) async {
     // Use in-app image viewer for photos
     _showImageDialog(context, fileUrl, resource.name);
   }
 
   // Document Viewer - External app for PDFs, but prepare for in-app later
-  static Future<void> _openDocument(Resource resource, String fileUrl, BuildContext context) async {
+  static Future<void> _openDocument(
+    Resource resource,
+    String fileUrl,
+    BuildContext context,
+  ) async {
     // For now, open in external app
     // Later, you can implement in-app PDF viewer for AI features
     if (await canLaunchUrl(Uri.parse(fileUrl))) {
-      await launchUrl(
-        Uri.parse(fileUrl),
-        mode: LaunchMode.externalApplication,
-      );
+      await launchUrl(Uri.parse(fileUrl), mode: LaunchMode.externalApplication);
     } else {
       _showErrorDialog(context, 'Cannot open document');
     }
@@ -70,15 +83,16 @@ class FileViewerService {
   // Media files - Always external app
   static Future<void> _openMedia(Resource resource, String fileUrl) async {
     if (await canLaunchUrl(Uri.parse(fileUrl))) {
-      await launchUrl(
-        Uri.parse(fileUrl),
-        mode: LaunchMode.externalApplication,
-      );
+      await launchUrl(Uri.parse(fileUrl), mode: LaunchMode.externalApplication);
     }
   }
 
   // In-app Image Dialog (for photos)
-  static void _showImageDialog(BuildContext context, String imageUrl, String title) {
+  static void _showImageDialog(
+    BuildContext context,
+    String imageUrl,
+    String title,
+  ) {
     showDialog(
       context: context,
       builder: (context) => Dialog(
@@ -107,7 +121,7 @@ class FileViewerService {
                       child: CircularProgressIndicator(
                         value: loadingProgress.expectedTotalBytes != null
                             ? loadingProgress.cumulativeBytesLoaded /
-                                loadingProgress.expectedTotalBytes!
+                                  loadingProgress.expectedTotalBytes!
                             : null,
                       ),
                     );
@@ -137,17 +151,17 @@ class FileViewerService {
               top: 10,
               left: 10,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
                 decoration: BoxDecoration(
                   color: Colors.black54,
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
                   title,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 14,
-                  ),
+                  style: const TextStyle(color: Colors.white, fontSize: 14),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -160,15 +174,15 @@ class FileViewerService {
   }
 
   static void _showErrorDialog(BuildContext context, String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   // Method for AI services to get file content
   static Future<String> getFileContentForAI(Resource resource) async {
     // This will be used by your AI summarizer and RAG chatbot
-    final fileUrl = '$baseUrl${resource.fileUrl}';
+    final fileUrl = '$_baseUrl${resource.fileUrl}';
     return await _downloadForAiProcessing(resource, fileUrl);
   }
 }

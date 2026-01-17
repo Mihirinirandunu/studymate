@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
 class TimerService extends ChangeNotifier {
-  int _workDuration = 20; // 20 minutes work
-  int _breakDuration = 5; // 5 minutes break
-  int _longBreakDuration = 15; // 15 minutes long break
+  final int _workDuration = 20; // 20 minutes work
+  final int _breakDuration = 5; // 5 minutes break
+  final int _longBreakDuration = 15; // 15 minutes long break
   int _currentSeconds = 20 * 60; // Start with 20 minutes
   bool _isRunning = false;
   bool _isBreakTime = false;
@@ -95,7 +95,7 @@ class TimerService extends ChangeNotifier {
         _completedSessions = 0; // Reset for next cycle
       } else {
         _showCompletionMessage(
-          "Great work! Take a ${_breakDuration}-minute break 🌟",
+          "Great work! Take a $_breakDuration-minute break 🌟",
         );
       }
     }

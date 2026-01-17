@@ -3,6 +3,8 @@ import 'package:hugeicons/hugeicons.dart';
 import '../services/study_service.dart';
 
 class ActivityScreen extends StatefulWidget {
+  const ActivityScreen({super.key});
+
   @override
   _ActivityScreenState createState() => _ActivityScreenState();
 }
@@ -162,7 +164,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
         _buildStatCard(
           'Today',
           '${todayTime}min',
-          '${todaySessions} sessions',
+          '$todaySessions sessions',
           const Color.fromARGB(255, 3, 35, 61),
         ),
         SizedBox(height: 12),

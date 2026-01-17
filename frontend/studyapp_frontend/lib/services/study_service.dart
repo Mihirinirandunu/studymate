@@ -4,7 +4,7 @@ import 'package:studyapp_frontend/config.dart';
 
 class StudyService {
   static Future<String> get _baseUrl async {
-    return await AppConfig.baseUrl;
+    return AppConfig.baseUrl;
   }
 
   // Save study session

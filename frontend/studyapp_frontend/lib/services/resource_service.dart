@@ -10,16 +10,21 @@ import '../models/resource_model.dart';
 import './api_service.dart';
 
 class ResourceService {
-  static Future<String> get _baseUrl async {
-    return await AppConfig.baseUrl;
+  static String get baseUrl {
+    final url = AppConfig.baseUrl;
+    print('🟢 DEBUG: Base URL: $url');
+    return url;
   }
 
   static Future<bool> testServerConnection() async {
     try {
+      print('🟢 DEBUG: Testing connection to: $baseUrl');
+
       final response = await http
-          .get(Uri.parse('$_baseUrl'), headers: await _getHeaders())
+          .get(Uri.parse(baseUrl), headers: await _getHeaders())
           .timeout(Duration(seconds: 10));
 
+      print('🟢 DEBUG: Connection test status: ${response.statusCode}');
       return response.statusCode == 200;
     } catch (e) {
       print('🔴 DEBUG: Server connection test failed: $e');
@@ -35,10 +40,11 @@ class ResourceService {
   static Future<List<Resource>> getResourcesBySubject(String subjectId) async {
     try {
       print('🔴 DEBUG: Getting resources for subject: $subjectId');
+      final url = await baseUrl;
       final headers = await _getHeaders();
 
       final response = await http.get(
-        Uri.parse('$_baseUrl/resources/subject/$subjectId'),
+        Uri.parse('$url/api/resources/subject/$subjectId'),
         headers: headers,
       );
 
@@ -66,9 +72,10 @@ class ResourceService {
     String subjectId,
     String query,
   ) async {
+    final url = await baseUrl;
     final headers = await _getHeaders();
     final response = await http.get(
-      Uri.parse('$_baseUrl/resources/subject/$subjectId/search?q=$query'),
+      Uri.parse('$url/resources/subject/$subjectId/search?q=$query'),
       headers: headers,
     );
 
@@ -84,9 +91,10 @@ class ResourceService {
 
   // Create a new resource
   static Future<Resource> createResource(Resource resource) async {
+    final url = await baseUrl;
     final headers = await _getHeaders();
     final response = await http.post(
-      Uri.parse('$_baseUrl/resources'),
+      Uri.parse('$url/resources'),
       headers: headers,
       body: json.encode(resource.toJson()),
     );
@@ -100,9 +108,10 @@ class ResourceService {
 
   // Update resource
   static Future<Resource> updateResource(Resource resource) async {
+    final url = await baseUrl;
     final headers = await _getHeaders();
     final response = await http.put(
-      Uri.parse('$_baseUrl/resources/${resource.id}'),
+      Uri.parse('$url/resources/${resource.id}'),
       headers: headers,
       body: json.encode(resource.toJson()),
     );
@@ -116,9 +125,10 @@ class ResourceService {
 
   // Delete resource
   static Future<void> deleteResource(String resourceId) async {
+    final url = await baseUrl;
     final headers = await _getHeaders();
     final response = await http.delete(
-      Uri.parse('$_baseUrl/resources/$resourceId'),
+      Uri.parse('$url/resources/$resourceId'),
       headers: headers,
     );
 
@@ -135,80 +145,58 @@ class ResourceService {
     required PlatformFile file,
   }) async {
     try {
-      // First test server connection
-      final isServerReachable = await testServerConnection();
-      if (!isServerReachable) {
-        throw Exception(
-          'Server is not reachable. Please check your internet connection and server status.',
-        );
+      print('🟢 DEBUG: Testing server connection...');
+      final isConnected = await testServerConnection();
+      if (!isConnected) {
+        throw Exception('Server is not reachable');
       }
 
-      final token = await StorageService.getToken();
+      final token = StorageService.getToken();
       if (token == null) {
-        throw Exception('Authentication required. Please login again.');
+        throw Exception('Authentication required');
       }
 
-      print('🔴 DEBUG: Starting file upload for: $name');
-      print('🔴 DEBUG: File details for upload:');
-      print('🔴 DEBUG: - Name: ${file.name}');
-      print('🔴 DEBUG: - Size: ${file.size}');
-      print('🔴 DEBUG: - Path: ${file.path}');
-      print('🔴 DEBUG: - Bytes available: ${file.bytes != null}');
-      print('🔴 DEBUG: Server URL: $_baseUrl/upload');
+      print('🟢 DEBUG: Starting upload to: $baseUrl/upload');
 
-      var request = http.MultipartRequest(
-        'POST',
-        Uri.parse('$_baseUrl/upload'),
-      );
+      var request = http.MultipartRequest('POST', Uri.parse('$baseUrl/upload'));
 
       // Add headers
       request.headers['Authorization'] = 'Bearer $token';
+      request.headers['Accept'] = 'application/json';
 
       // Add fields
       request.fields['name'] = name;
-      request.fields['type'] = type.toString().split('.').last;
+      request.fields['type'] = type
+          .toString()
+          .split('.')
+          .last; // 'doc', 'video', etc.
       request.fields['subjectId'] = subjectId;
 
-      // FIXED: Multiple approaches to read the file
+      // Handle file attachment
       http.MultipartFile multipartFile;
-
-      // Approach 1: Try using bytes directly
-      if (file.bytes != null && file.bytes!.isNotEmpty) {
-        print('🔴 DEBUG: Using file bytes (${file.bytes!.length} bytes)');
+      if (file.bytes != null) {
         multipartFile = http.MultipartFile.fromBytes(
           'file',
           file.bytes!,
           filename: file.name,
         );
-      }
-      // Approach 2: Try using file path
-      else if (file.path != null && await File(file.path!).exists()) {
-        print('🔴 DEBUG: Using file path: ${file.path}');
+      } else if (file.path != null) {
         multipartFile = await http.MultipartFile.fromPath(
           'file',
           file.path!,
           filename: file.name,
         );
-      }
-      // Approach 3: Last resort - read the file as bytes from path
-      else if (file.path != null) {
-        print('🔴 DEBUG: Reading file bytes from path: ${file.path}');
-        final fileData = await File(file.path!).readAsBytes();
-        multipartFile = http.MultipartFile.fromBytes(
-          'file',
-          fileData,
-          filename: file.name,
-        );
       } else {
-        throw Exception(
-          'Cannot read file. No file data available. Please try selecting the file again.',
-        );
+        throw Exception('No file data available');
       }
 
       request.files.add(multipartFile);
 
-      print('🔴 DEBUG: Sending upload request...');
-
+      print('🟢 DEBUG: Sending request with:');
+      print('  - Name: $name');
+      print('  - Type: ${type.toString().split('.').last}');
+      print('  - Subject ID: $subjectId');
+      print('  - File: ${file.name} (${file.size} bytes)');
       // Send request with timeout
       final streamedResponse = await request.send().timeout(
         Duration(seconds: 30),
@@ -220,7 +208,7 @@ class ResourceService {
       print('🔴 DEBUG: Upload response status: ${response.statusCode}');
       print('🔴 DEBUG: Upload response body: ${response.body}');
 
-      if (response.statusCode == 201) {
+      if (response.statusCode == 201 || response.statusCode == 200) {
         final data = json.decode(response.body);
         print('🔴 DEBUG: Upload successful!');
         return Resource.fromJson(data);
@@ -228,6 +216,8 @@ class ResourceService {
         throw Exception('Authentication failed. Please login again.');
       } else if (response.statusCode == 413) {
         throw Exception('File too large. Please try a smaller file.');
+      } else if (response.statusCode == 400) {
+        throw Exception('Bad request. Please check file format and size.');
       } else {
         throw Exception(
           'Server error: ${response.statusCode} - ${response.body}',
@@ -237,10 +227,14 @@ class ResourceService {
       throw Exception(
         'Upload timed out. Please check your internet connection and try again.',
       );
-    } on SocketException {
+    } on SocketException catch (e) {
+      print('🔴 DEBUG: SocketException details: $e');
       throw Exception(
         'No internet connection or server is down. Please check your connection.',
       );
+    } on FormatException catch (e) {
+      print('🔴 DEBUG: FormatException: $e');
+      throw Exception('Invalid server response format.');
     } on FileSystemException catch (e) {
       throw Exception(
         'Cannot read file: ${e.message}. Please try selecting the file again.',
@@ -248,7 +242,44 @@ class ResourceService {
     } catch (e) {
       print('🔴 DEBUG: Upload error details: $e');
       print('🔴 DEBUG: Error type: ${e.runtimeType}');
+      print('🔴 DEBUG: Stack trace: $e');
       rethrow;
+    }
+  }
+
+  static Future<void> debugBackendConnection() async {
+    print('🔍 DEBUG: Backend Connection Test');
+    print('Base URL: $baseUrl');
+
+    try {
+      // Test 1: Public endpoint
+      print('\n1. Testing public endpoint...');
+      final publicResponse = await http
+          .get(
+            Uri.parse('$baseUrl/test'),
+            headers: {'Accept': 'application/json'},
+          )
+          .timeout(Duration(seconds: 5));
+
+      print('   Status: ${publicResponse.statusCode}');
+      print('   Response: ${publicResponse.body}');
+
+      // Test 2: Auth endpoint (if token exists)
+      final token = StorageService.getToken();
+      if (token != null) {
+        print('\n2. Testing auth endpoint...');
+        final authResponse = await http
+            .get(
+              Uri.parse('$baseUrl/debug/test-auth'),
+              headers: {'Authorization': 'Bearer $token'},
+            )
+            .timeout(Duration(seconds: 5));
+
+        print('   Status: ${authResponse.statusCode}');
+        print('   Response: ${authResponse.body}');
+      }
+    } catch (e) {
+      print('❌ Connection test failed: $e');
     }
   }
 
@@ -298,6 +329,26 @@ class ResourceService {
       print('🔴 DEBUG: Cleared pending operations');
     } catch (e) {
       print('🔴 DEBUG: Failed to clear pending operations: $e');
+    }
+  }
+
+  // Debug function to check configuration
+  static Future<void> debugConfig() async {
+    print('🟢 DEBUG: Checking configuration...');
+    try {
+      final url = await baseUrl;
+      print('🟢 DEBUG: Base URL: $url');
+      print('🟢 DEBUG: URL parsed: ${Uri.parse(url)}');
+      print('🟢 DEBUG: URL is valid: ${Uri.parse(url).isAbsolute}');
+
+      final token = StorageService.getToken();
+      print('🟢 DEBUG: Token exists: ${token != null}');
+      if (token != null) {
+        print('🟢 DEBUG: Token length: ${token.length}');
+        print('🟢 DEBUG: Token parts: ${token.split('.').length}');
+      }
+    } catch (e) {
+      print('🔴 DEBUG: Configuration error: $e');
     }
   }
 }

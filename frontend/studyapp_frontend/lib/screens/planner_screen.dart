@@ -4,6 +4,8 @@ import 'package:studyapp_frontend/screens/activity_screen.dart';
 import 'package:studyapp_frontend/screens/minimal_timer.dart';
 
 class PlannerScreen extends StatefulWidget {
+  const PlannerScreen({super.key});
+
   @override
   _PlannerScreenState createState() => _PlannerScreenState();
 }

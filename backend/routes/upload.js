@@ -71,7 +71,7 @@ router.post('/', auth, upload.single('file'), async (req, res) => {
       subjectId: req.body.subjectId,
       fileName: req.file.originalname,
       fileSize: req.file.size,
-      fileUrl: `/uploads/${req.file.filename}`,
+      fileUrl: `${req.protocol}://${req.get('host')}/uploads/${req.file.filename}`,
       mimeType: req.file.mimetype,
       userId: req.user.id
     });
@@ -90,7 +90,5 @@ router.post('/', auth, upload.single('file'), async (req, res) => {
   }
 });
 
-// Serve uploaded files
-router.use('/uploads', express.static('uploads'));
 
 module.exports = router;

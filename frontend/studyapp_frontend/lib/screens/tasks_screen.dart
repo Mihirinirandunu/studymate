@@ -1,7 +1,7 @@
-import 'package:flutter/material.dart';
-import 'package:hugeicons/hugeicons.dart';
+                                                                                        import 'package:flutter/material.dart';import 'package:hugeicons/hugeicons.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:studyapp_frontend/components/subtask_generation_sheet.dart';
 import 'package:studyapp_frontend/services/notification_service.dart';
 import 'package:studyapp_frontend/services/task_storage_service.dart';
 import 'package:table_calendar/table_calendar.dart';
@@ -19,6 +19,9 @@ class Task {
   bool isRepeating; // Daily repeating
   String repeatType; // 'none', 'daily', 'weekly', 'monthly'
   int? notificationId;
+  bool isSubtask;
+  String? parentTaskId;
+  List<String> subtaskIds;
 
   Task({
     required this.id,
@@ -33,7 +36,11 @@ class Task {
     this.isRepeating = false,
     this.repeatType = 'none',
     this.notificationId,
-  });
+
+    this.isSubtask = false,
+    this.parentTaskId,
+    List<String>? subtaskIds,
+  }) : subtaskIds = subtaskIds ?? [];
 
   String getFormattedReminder() {
     if (hasReminder && reminderDate != null && reminderTime != null) {
@@ -78,6 +85,10 @@ class Task {
       'isRepeating': isRepeating,
       'repeatType': repeatType,
       'notificationId': notificationId,
+
+      'isSubtask': isSubtask,
+      'parentTaskId': parentTaskId,
+      'subtaskIds': subtaskIds,
     };
   }
 
@@ -105,8 +116,9 @@ class Task {
     DateTime? parseDate(dynamic dateValue) {
       if (dateValue == null) return null;
       if (dateValue is DateTime) return dateValue;
-      if (dateValue is int)
+      if (dateValue is int) {
         return DateTime.fromMillisecondsSinceEpoch(dateValue);
+      }
       if (dateValue is String) {
         try {
           return DateTime.parse(dateValue);
@@ -136,11 +148,17 @@ class Task {
       isRepeating: map['isRepeating'] ?? false,
       repeatType: map['repeatType'] ?? 'none',
       notificationId: map['notificationId'],
+
+      isSubtask: map['isSubtask'] ?? false,
+      parentTaskId: map['parentTaskId'],
+      subtaskIds: List<String>.from(map['subtaskIds'] ?? []),
     );
   }
 }
 
 class TasksScreen extends StatefulWidget {
+  const TasksScreen({super.key});
+
   @override
   _TasksScreenState createState() => _TasksScreenState();
 }
@@ -151,20 +169,51 @@ class _TasksScreenState extends State<TasksScreen> {
   String _currentFilter = 'Today';
   final List<String> _filters = ['Today', 'This Week', 'This Month', 'All'];
   CalendarFormat _calendarFormat = CalendarFormat.month;
+  final List<CalendarFormat> _availableFormats = [
+    CalendarFormat.month,
+    CalendarFormat.twoWeeks,
+    CalendarFormat.week,
+  ];
+  String _getFormatName(CalendarFormat format) {
+    switch (format) {
+      case CalendarFormat.month:
+        return 'Month';
+      case CalendarFormat.twoWeeks:
+        return '2 Weeks';
+      case CalendarFormat.week:
+        return 'Week';
+      default:
+        return 'Month';
+    }
+  }
+
   DateTime _focusedDay = DateTime.now();
   DateTime? _selectedDay;
-  DateTime _firstDay = DateTime.now().subtract(Duration(days: 365));
-  DateTime _lastDay = DateTime.now().add(Duration(days: 365));
+  final DateTime _firstDay = DateTime.now().subtract(Duration(days: 365));
+  final DateTime _lastDay = DateTime.now().add(Duration(days: 365));
   bool _isLoading = false;
 
   @override
   void initState() {
     super.initState();
     print('🚀 [TasksScreen] initState called');
+
+    NotificationService.debugTimezoneInfo();
+
     _selectedDay = DateTime.now();
+    _initializeNotifications();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadTasks();
     });
+  }
+
+  Future<void> _initializeNotifications() async {
+    try {
+      await NotificationService.initialize();
+      print('✅ Notification service initialized');
+    } catch (e) {
+      print('❌ Error initializing notifications: $e');
+    }
   }
 
   @override
@@ -278,6 +327,56 @@ class _TasksScreenState extends State<TasksScreen> {
     _saveTasks();
   }
 
+  Future<void> _rescheduleAllNotifications() async {
+    print('🔄 Checking for tasks with notifications...');
+
+    final now = DateTime.now();
+
+    for (final task in _tasks) {
+      // Using _tasks from class scope
+      if (task.hasReminder &&
+          task.reminderDate != null &&
+          task.reminderTime != null &&
+          task.notificationId != null) {
+        // Recreate the scheduled time
+        final scheduledDateTime = DateTime(
+          task.reminderDate!.year,
+          task.reminderDate!.month,
+          task.reminderDate!.day,
+          task.reminderTime!.hour,
+          task.reminderTime!.minute,
+          0,
+        );
+
+        // Skip past notifications (older than 1 hour)
+        if (scheduledDateTime.isBefore(
+          now.subtract(const Duration(hours: 1)),
+        )) {
+          print('⏭️ Skipping past notification for task: ${task.name}');
+          print('⏭️ Scheduled time was: $scheduledDateTime');
+          continue;
+        }
+
+        print('🔄 Rescheduling notification for task: ${task.name}');
+        print('🔄 Original notification ID: ${task.notificationId}');
+        print('🔄 Scheduled time: $scheduledDateTime');
+
+        try {
+          await NotificationService.scheduleTaskReminder(
+            id: task.notificationId!,
+            title: 'Task Reminder: ${task.name}',
+            body: 'Time to work on: ${task.name}',
+            scheduledDate: scheduledDateTime,
+            payload: task.id,
+          );
+          print('✅ Rescheduled notification for: ${task.name}');
+        } catch (e) {
+          print('❌ Failed to reschedule for ${task.name}: $e');
+        }
+      }
+    }
+  }
+
   Future<void> _loadTasks() async {
     print('🔄 Loading tasks from storage...');
     try {
@@ -286,6 +385,8 @@ class _TasksScreenState extends State<TasksScreen> {
         _tasks = savedTasks.map((taskData) => Task.fromMap(taskData)).toList();
       });
       print('✅ Loaded ${_tasks.length} tasks');
+
+      await _rescheduleAllNotifications();
     } catch (e) {
       print('❌ Error in _loadTasks: $e');
       setState(() {
@@ -297,7 +398,9 @@ class _TasksScreenState extends State<TasksScreen> {
   void _deleteTask(String taskId) async {
     final task = _tasks.firstWhere((task) => task.id == taskId);
 
+    // Cancel notification if exists
     if (task.notificationId != null) {
+      print('🗑️ Cancelling notification ID: ${task.notificationId}');
       await NotificationService.cancelReminder(task.notificationId!);
     }
 
@@ -334,6 +437,49 @@ class _TasksScreenState extends State<TasksScreen> {
     });
     _saveTasks();
     print('🟢 _addNewTask completed, tasks after: ${_tasks.length}');
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      setState(() {});
+    });
+    _showSubtaskPrompt(newTask);
+  }
+
+  void _showSubtaskPrompt(Task mainTask) {
+    // Only show for non-subtasks and larger tasks
+    if (!mainTask.isSubtask && mainTask.name.length > 10) {
+      Future.delayed(Duration(milliseconds: 500), () {
+        showModalBottomSheet(
+          context: context,
+          isScrollControlled: true,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+          ),
+          builder: (context) => SubtaskGenerationSheet(
+            mainTask: mainTask,
+            onSubtasksGenerated: (List<Task> subtasks) {
+              // Add all subtasks
+              setState(() {
+                _tasks.addAll(subtasks);
+                _tasks.sort((a, b) => a.taskDate.compareTo(b.taskDate));
+              });
+              _saveTasks();
+
+              // Show confirmation
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text('Added ${subtasks.length} subtasks'),
+                  action: SnackBarAction(
+                    label: 'View',
+                    onPressed: () {
+                      // Optionally navigate to calendar or task list
+                    },
+                  ),
+                ),
+              );
+            },
+          ),
+        );
+      });
+    }
   }
 
   void _showAddTaskBottomSheet({DateTime? initialDate}) async {
@@ -343,10 +489,41 @@ class _TasksScreenState extends State<TasksScreen> {
       builder: (context) => AddTaskBottomSheet(
         onTaskAdded: _addNewTask,
         initialDate: initialDate ?? _selectedDay ?? DateTime.now(),
+        onSubtaskGenerationRequested: (Task newTask) {
+          // Close the current sheet
+          Navigator.pop(context);
+          // Show subtask generation sheet
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            showModalBottomSheet(
+              context: context,
+              isScrollControlled: true,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+              ),
+              builder: (context) => SubtaskGenerationSheet(
+                mainTask: newTask,
+                onSubtasksGenerated: (List<Task> subtasks) {
+                  // Add subtasks to the list
+                  setState(() {
+                    _tasks.addAll(subtasks);
+                    _tasks.sort((a, b) => a.taskDate.compareTo(b.taskDate));
+                  });
+                  _saveTasks();
+
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Added ${subtasks.length} subtasks'),
+                    ),
+                  );
+                },
+              ),
+            );
+          });
+        },
       ),
     );
     if (result == true) {
-      _loadTasks(); // Force reload
+      await _refreshTasks();
     }
   }
 
@@ -386,45 +563,6 @@ class _TasksScreenState extends State<TasksScreen> {
           // Content Area
           Expanded(
             child: _currentIndex == 0 ? _buildCalendarTab() : _buildTasksTab(),
-          ),
-        ],
-      ),
-
-      // In your TasksScreen, add a test button in AppBar actions or FAB
-      floatingActionButton: Column(
-        mainAxisAlignment: MainAxisAlignment.end,
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          FloatingActionButton(
-            onPressed: () async {
-              print('🔔 Testing scheduled notification (10 seconds)...');
-              await NotificationService.scheduleTaskReminder(
-                id: DateTime.now().millisecondsSinceEpoch % 100000,
-                title: 'Test Scheduled Notification',
-                body: 'This notification was scheduled 10 seconds ago',
-                scheduledDate: DateTime.now().add(Duration(seconds: 10)),
-              );
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(
-                    'Notification scheduled for 10 seconds from now!',
-                  ),
-                ),
-              );
-            },
-            backgroundColor: Colors.green,
-            heroTag: 'test_scheduled',
-            child: Icon(Icons.timer),
-          ),
-          SizedBox(height: 16),
-          FloatingActionButton(
-            onPressed: _showAddTaskBottomSheet,
-            backgroundColor: const Color.fromARGB(255, 180, 213, 247),
-            heroTag: 'add_task',
-            child: HugeIcon(
-              icon: HugeIcons.strokeRoundedAdd01,
-              color: Colors.black,
-            ),
           ),
         ],
       ),
@@ -471,7 +609,49 @@ class _TasksScreenState extends State<TasksScreen> {
   Widget _buildCalendarTab() {
     return Column(
       children: [
-        // Calendar
+        // Calendar Format Selector
+        Container(
+          padding: EdgeInsets.symmetric(vertical: 8, horizontal: 16),
+          color: Colors.grey[50],
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              // Format selector dropdown
+              DropdownButton<CalendarFormat>(
+                value: _calendarFormat,
+                onChanged: (CalendarFormat? newFormat) {
+                  if (newFormat != null) {
+                    setState(() {
+                      _calendarFormat = newFormat;
+                    });
+                  }
+                },
+                items: _availableFormats.map((CalendarFormat format) {
+                  return DropdownMenuItem<CalendarFormat>(
+                    value: format,
+                    child: Text(
+                      _getFormatName(format),
+                      style: TextStyle(fontSize: 14),
+                    ),
+                  );
+                }).toList(),
+                underline: Container(height: 0),
+                icon: Icon(Icons.arrow_drop_down, color: Colors.blue[700]),
+              ),
+
+              // Quick format buttons
+              Row(
+                children: [
+                  _buildFormatButton('Week', CalendarFormat.week),
+                  SizedBox(width: 8),
+                  _buildFormatButton('2 Weeks', CalendarFormat.twoWeeks),
+                  SizedBox(width: 8),
+                  _buildFormatButton('Month', CalendarFormat.month),
+                ],
+              ),
+            ],
+          ),
+        ),
         Container(
           decoration: BoxDecoration(
             color: Colors.white,
@@ -488,6 +668,11 @@ class _TasksScreenState extends State<TasksScreen> {
             lastDay: _lastDay,
             focusedDay: _focusedDay,
             calendarFormat: _calendarFormat,
+            availableCalendarFormats: const {
+              CalendarFormat.month: 'Month',
+              CalendarFormat.twoWeeks: '2 Weeks',
+              CalendarFormat.week: 'Week',
+            },
             selectedDayPredicate: (day) {
               return isSameDay(_selectedDay, day);
             },
@@ -495,6 +680,11 @@ class _TasksScreenState extends State<TasksScreen> {
               setState(() {
                 _selectedDay = selectedDay;
                 _focusedDay = focusedDay;
+              });
+            },
+            onFormatChanged: (format) {
+              setState(() {
+                _calendarFormat = format;
               });
             },
             onPageChanged: (focusedDay) {
@@ -626,6 +816,33 @@ class _TasksScreenState extends State<TasksScreen> {
     );
   }
 
+  Widget _buildFormatButton(String label, CalendarFormat format) {
+    return InkWell(
+      onTap: () {
+        setState(() {
+          _calendarFormat = format;
+        });
+      },
+      child: Container(
+        padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: _calendarFormat == format
+              ? Colors.blue[700]
+              : Colors.grey[200],
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: _calendarFormat == format ? Colors.white : Colors.grey[700],
+            fontSize: 12,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildTasksTab() {
     return Column(
       children: [
@@ -730,21 +947,51 @@ class _TasksScreenState extends State<TasksScreen> {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              task.name,
-              style: TextStyle(
-                fontSize: 16,
-                decoration: task.isCompleted
-                    ? TextDecoration.lineThrough
-                    : TextDecoration.none,
-                color: task.isCompleted ? Colors.grey : Colors.black,
-              ),
+            Row(
+              children: [
+                if (task.isSubtask)
+                  Icon(
+                    Icons.subdirectory_arrow_right,
+                    size: 16,
+                    color: Colors.grey,
+                  ),
+                if (task.subtaskIds.isNotEmpty)
+                  Icon(Icons.account_tree, size: 16, color: Colors.blue),
+                SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    task.name,
+                    style: TextStyle(
+                      fontSize: 16,
+                      decoration: task.isCompleted
+                          ? TextDecoration.lineThrough
+                          : TextDecoration.none,
+                      color: task.isCompleted ? Colors.grey : Colors.black,
+                    ),
+                  ),
+                ),
+              ],
             ),
             if (showDate) ...[
               SizedBox(height: 4),
               Text(
                 DateFormat('MMM dd, yyyy').format(task.taskDate),
                 style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+              ),
+            ],
+            if (task.isSubtask && task.parentTaskId != null) ...[
+              SizedBox(height: 2),
+              FutureBuilder<Task?>(
+                future: _getParentTask(task.parentTaskId!),
+                builder: (context, snapshot) {
+                  if (snapshot.hasData && snapshot.data != null) {
+                    return Text(
+                      'Part of: ${snapshot.data!.name}',
+                      style: TextStyle(fontSize: 11, color: Colors.blue[600]),
+                    );
+                  }
+                  return SizedBox();
+                },
               ),
             ],
           ],
@@ -795,22 +1042,87 @@ class _TasksScreenState extends State<TasksScreen> {
             ),
           ],
         ),
-        trailing: IconButton(
-          icon: Icon(Icons.delete, color: Colors.red),
-          onPressed: () => _deleteTask(task.id),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // AI Subtask Generation Button - ADD THIS
+            if (!task.isSubtask) // Don't show on subtasks
+              IconButton(
+                icon: Icon(Icons.auto_awesome, size: 20),
+                color: Colors.purple,
+                tooltip: 'Generate Subtasks with AI',
+                onPressed: () => _generateSubtasksForTask(task),
+              ),
+            SizedBox(width: 4),
+            IconButton(
+              icon: Icon(Icons.delete, color: Colors.red, size: 20),
+              onPressed: () => _deleteTask(task.id),
+            ),
+          ],
         ),
       ),
     );
+  }
+
+  void _generateSubtasksForTask(Task task) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (context) => SubtaskGenerationSheet(
+        mainTask: task,
+        onSubtasksGenerated: (List<Task> subtasks) {
+          // Add all subtasks
+          setState(() {
+            _tasks.addAll(subtasks);
+            _tasks.sort((a, b) => a.taskDate.compareTo(b.taskDate));
+          });
+          _saveTasks();
+
+          // Show confirmation
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'Added ${subtasks.length} subtasks for "${task.name}"',
+              ),
+              action: SnackBarAction(
+                label: 'View',
+                onPressed: () {
+                  // Switch to calendar view and select the task date
+                  setState(() {
+                    _currentIndex = 0; // Switch to calendar tab
+                    _selectedDay = task.taskDate;
+                    _focusedDay = task.taskDate;
+                  });
+                },
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Future<Task?> _getParentTask(String parentId) async {
+    try {
+      return _tasks.firstWhere((task) => task.id == parentId);
+    } catch (e) {
+      return null;
+    }
   }
 }
 
 class AddTaskBottomSheet extends StatefulWidget {
   final Function(Task) onTaskAdded;
+  final Function(Task)? onSubtaskGenerationRequested;
   final DateTime initialDate;
 
   const AddTaskBottomSheet({
     Key? key,
     required this.onTaskAdded,
+    this.onSubtaskGenerationRequested,
     required this.initialDate,
   }) : super(key: key);
 
@@ -862,23 +1174,38 @@ class _AddTaskBottomSheetState extends State<AddTaskBottomSheet> {
   }
 
   Future<void> _addTask() async {
-    if (_taskNameController.text.isNotEmpty && _selectedDate != null) {
-      final newTask = Task(
-        id: DateTime.now().millisecondsSinceEpoch.toString(),
-        name: _taskNameController.text,
-        priority: _priority,
-        hasReminder: _isReminderEnabled,
-        reminderDate: _isReminderEnabled ? _selectedDate : null,
-        reminderTime: _isReminderEnabled ? _selectedTime : null,
-        createdAt: DateTime.now(),
-        taskDate: _selectedDate!,
-        isRepeating: _isRepeating,
-        repeatType: _isRepeating ? _repeatType : 'none',
-      );
+    if (_taskNameController.text.trim().isEmpty) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Please enter a task name')));
+      return;
+    }
 
-      // Schedule notification if reminder is enabled
-      if (_isReminderEnabled && _selectedTime != null) {
-        // Create the exact date and time
+    if (_selectedDate == null) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Please select a task date')));
+      return;
+    }
+
+    final newTask = Task(
+      id: DateTime.now().millisecondsSinceEpoch.toString(),
+      name: _taskNameController.text.trim(),
+      priority: _priority,
+      hasReminder: _isReminderEnabled,
+      reminderDate: _isReminderEnabled ? _selectedDate : null,
+      reminderTime: _isReminderEnabled ? _selectedTime : null,
+      createdAt: DateTime.now(),
+      taskDate: _selectedDate!,
+      isRepeating: _isRepeating,
+      repeatType: _isRepeating ? _repeatType : 'none',
+      notificationId: null, // Will be set if reminder is scheduled
+    );
+
+    bool notificationScheduled = false;
+
+    if (_isReminderEnabled && _selectedTime != null) {
+      try {
         final scheduledDateTime = DateTime(
           _selectedDate!.year,
           _selectedDate!.month,
@@ -887,62 +1214,107 @@ class _AddTaskBottomSheetState extends State<AddTaskBottomSheet> {
           _selectedTime!.minute,
           0,
         );
+
         print('🔔 Attempting to schedule notification...');
-        print('🔔 Original time: $scheduledDateTime');
+        print('🔔 Task date: $_selectedDate');
+        print('🔔 Task time: $_selectedTime');
+        print('🔔 Combined scheduled time: $scheduledDateTime');
         print('🔔 Current time: ${DateTime.now()}');
 
-        print('🔔 Scheduled datetime: $scheduledDateTime');
-        print('🔔 Current datetime: ${DateTime.now()}');
-
-        DateTime finalDateTime = scheduledDateTime;
+        // Check if scheduled time is in the future
         if (scheduledDateTime.isBefore(DateTime.now())) {
-          print('⚠️ Time is in the past, adding 1 minute');
-          finalDateTime = DateTime.now().add(Duration(minutes: 1));
-          print('⚠️ New scheduled time: $finalDateTime');
-        }
+          print('⚠️ Cannot schedule notification in the past');
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Reminder time cannot be in the past'),
+              backgroundColor: Colors.orange,
+            ),
+          );
+        } else {
+          // Generate a unique notification ID
+          final notificationId = DateTime.now().millisecondsSinceEpoch % 100000;
+          newTask.notificationId = notificationId;
 
-        final notificationId = DateTime.now().millisecondsSinceEpoch % 100000;
-
-        try {
+          // Schedule the notification
           await NotificationService.scheduleTaskReminder(
             id: notificationId,
             title: 'Task Reminder: ${_taskNameController.text}',
             body: 'Time to work on: ${_taskNameController.text}',
-            scheduledDate: finalDateTime,
+            scheduledDate: scheduledDateTime,
             payload: newTask.id,
           );
 
-          newTask.notificationId = notificationId;
-          print(
-            '✅ Notification scheduled with ID: $notificationId for $finalDateTime',
-          );
-        } catch (e) {
-          print('🔴 Notification scheduling failed: $e');
-          // Show immediate notification as fallback
-          await NotificationService.showImmediateNotification(
-            title: 'Task Created: ${_taskNameController.text}',
-            body: 'Task was created but notification failed',
-          );
+          print('✅ Notification scheduled with ID: $notificationId');
+          print('✅ Scheduled for: $scheduledDateTime');
+          notificationScheduled = true;
         }
+      } catch (e) {
+        print('🔴 Notification scheduling failed: $e');
       }
-      widget.onTaskAdded(newTask);
-      // Show immediate confirmation
+    }
+
+    try {
       await NotificationService.showImmediateNotification(
         title: 'Task Added',
         body: '${_taskNameController.text} was added successfully!',
       );
-
-      Navigator.pop(context, true);
-
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Task added successfully!')));
-    } else {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Please enter a task name')));
+    } catch (e) {
+      print('🔴 Immediate notification failed: $e');
     }
+
+    widget.onTaskAdded(newTask);
+
+    final shouldGenerateSubtasks = await _askForSubtaskGeneration(newTask);
+
+    if (shouldGenerateSubtasks) {
+      Navigator.pop(context, true);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _showSubtaskGenerationSheet(newTask);
+      });
+    } else {
+      Navigator.pop(context, true);
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Task added successfully${notificationScheduled ? ' with reminder' : ''}!',
+        ),
+        backgroundColor: Colors.green,
+      ),
+    );
   }
+
+  Future<bool> _askForSubtaskGeneration(Task newTask) async {
+    // Only ask for longer/complex tasks
+    if (newTask.name.length < 10) return false;
+
+    return await showDialog<bool>(
+          context: context,
+          barrierDismissible: false,
+          builder: (context) => AlertDialog(
+            title: Text('Generate Subtasks?'),
+            content: Text(
+              'Would you like to break "${newTask.name}" into smaller subtasks? '
+              'This can help with planning and completion.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: Text('Not Now'),
+              ),
+              ElevatedButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: Text('Generate Subtasks'),
+                style: ElevatedButton.styleFrom(backgroundColor: Colors.purple),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+  }
+
+  void _showSubtaskGenerationSheet(Task mainTask) {}
 
   @override
   Widget build(BuildContext context) {
@@ -1017,7 +1389,7 @@ class _AddTaskBottomSheetState extends State<AddTaskBottomSheet> {
             Text('Priority', style: TextStyle(fontWeight: FontWeight.w500)),
             SizedBox(height: 8),
             DropdownButtonFormField<String>(
-              value: _priority,
+              initialValue: _priority,
               items: _priorities.map((String priority) {
                 return DropdownMenuItem<String>(
                   value: priority,
@@ -1058,7 +1430,7 @@ class _AddTaskBottomSheetState extends State<AddTaskBottomSheet> {
 
             if (_isRepeating) ...[
               DropdownButtonFormField<String>(
-                value: _repeatType,
+                initialValue: _repeatType,
                 items: _repeatTypes.map((String type) {
                   return DropdownMenuItem<String>(
                     value: type,
@@ -1133,12 +1505,12 @@ class _AddTaskBottomSheetState extends State<AddTaskBottomSheet> {
               width: double.infinity,
               child: ElevatedButton(
                 onPressed: _addTask,
-                child: Text('Add Task', style: TextStyle(fontSize: 16)),
                 style: ElevatedButton.styleFrom(
                   padding: EdgeInsets.symmetric(vertical: 12),
                   backgroundColor: Colors.blue[700],
                   foregroundColor: Colors.white,
                 ),
+                child: Text('Add Task', style: TextStyle(fontSize: 16)),
               ),
             ),
             SizedBox(height: 4),

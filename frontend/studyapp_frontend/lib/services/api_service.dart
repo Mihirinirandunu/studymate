@@ -8,15 +8,22 @@ import 'package:studyapp_frontend/services/storage_service.dart';
 import 'package:studyapp_frontend/config.dart';
 
 class ApiService {
-  static Future<String> get _baseUrl async {
-    return await AppConfig.baseUrl;
+  static String get _baseUrl => AppConfig.baseUrl;
+
+  static void debugBaseUrl() {
+    print('🔍 DEBUG BASE URL ======================');
+    print('Type of AppConfig.baseUrl: ${AppConfig.baseUrl.runtimeType}');
+    print('Value of AppConfig.baseUrl: ${AppConfig.baseUrl}');
+    print('Type of _baseUrl: ${_baseUrl.runtimeType}');
+    print('Value of _baseUrl: $_baseUrl');
+    print('🔍 END DEBUG ======================\n');
   }
 
   // 🔹 AUTH HEADERS WITH TOKEN
   static Future<Map<String, String>> getAuthHeaders() async {
     try {
       print('🟡 DEBUG: Getting token from StorageService...');
-      final token = await StorageService.getToken();
+      final token = StorageService.getToken();
       print('🟡 DEBUG: Retrieved token: "$token"');
 
       if (token == null) {
@@ -72,7 +79,7 @@ class ApiService {
     try {
       print('🔴 DEBUG: Testing connection to: $_baseUrl');
       final response = await http
-          .get(Uri.parse('$_baseUrl'))
+          .get(Uri.parse(_baseUrl))
           .timeout(const Duration(seconds: 5));
 
       print('🔴 DEBUG: Connection test successful: ${response.statusCode}');
@@ -87,6 +94,7 @@ class ApiService {
     String password,
   ) async {
     try {
+      debugBaseUrl();
       print('🟡 DEBUG: Logging in at: $_baseUrl/login');
 
       final response = await http
@@ -109,7 +117,7 @@ class ApiService {
           // Limit output to 50 characters inline
           final valueStr = value.toString();
           final limitedValue = valueStr.length > 50
-              ? valueStr.substring(0, 50) + '...'
+              ? '${valueStr.substring(0, 50)}...'
               : valueStr;
           print('  $key: $limitedValue');
         });
@@ -153,7 +161,7 @@ class ApiService {
       print('🔍 DEBUG TOKEN CHECK ======================');
 
       // Check what's in storage
-      final token = await StorageService.getToken();
+      final token = StorageService.getToken();
       print('📱 Token from storage: "$token"');
 
       if (token == null) {
@@ -196,7 +204,7 @@ class ApiService {
 
             print('⏰ Token expiry: $expiry');
             print('⏰ Current time: $now');
-            print('${isExpired ? '❌ TOKEN EXPIRED' : '✅ Token still valid'}');
+            print(isExpired ? '❌ TOKEN EXPIRED' : '✅ Token still valid');
           }
         } catch (e) {
           print('⚠️ Could not decode JWT: $e');
@@ -286,6 +294,4 @@ class ApiService {
       throw Exception('Failed to delete subject: $e');
     }
   }
-
-  // Make your notes functions non-static and secure
 }

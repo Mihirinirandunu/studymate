@@ -42,12 +42,13 @@ const resourceSchema = new mongoose.Schema({
     default: Date.now
   }
 });
+resourceSchema.index({ subjectId: 1, createdAt: -1 });
+resourceSchema.index({ userId: 1 });
+resourceSchema.index({ name: 'text' });
 
-
-
+module.exports = mongoose.model('Resource', resourceSchema);
 
 // Index for better search performance
-resourceSchema.index({ subjectId: 1, createdAt: -1 });
 resourceSchema.index({ name: 'text' });
 
 module.exports = mongoose.model('Resource', resourceSchema);

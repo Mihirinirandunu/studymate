@@ -7,7 +7,7 @@ import 'login_screen.dart';
 import 'welcome_screen.dart';
 
 class SplashScreen extends StatefulWidget {
-  const SplashScreen({super.key});
+  const SplashScreen({super.key, required Null Function(dynamic context) onSplashComplete});
 
   @override
   State<SplashScreen> createState() => _SplashScreenState();

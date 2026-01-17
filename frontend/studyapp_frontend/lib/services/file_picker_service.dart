@@ -1,6 +1,4 @@
-import 'dart:io';
 import 'package:file_picker/file_picker.dart';
-import 'package:mime_type/mime_type.dart';
 import '../models/resource_model.dart';
 
 class FilePickerService {

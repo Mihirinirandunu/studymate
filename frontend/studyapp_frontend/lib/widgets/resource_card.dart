@@ -7,91 +7,55 @@ class ResourceCard extends StatelessWidget {
   final Resource resource;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
-  final bool showAiOptions;
+  final VoidCallback onSummarize;
+  final VoidCallback onGenerateQuiz;
+  final VoidCallback onExtractConcepts;
+  final bool isLoadingSummary;
+  final bool isLoadingQuiz;
+  final bool isLoadingConcepts;
+  final bool hasSummary;
+  final bool hasQuiz;
+  final bool hasConcepts;
 
   const ResourceCard({
-    Key? key,
+    super.key,
     required this.resource,
     required this.onEdit,
     required this.onDelete,
-    this.showAiOptions = false,
-  }) : super(key: key);
-
-  Future<void> _openFile(BuildContext context) async {
-    await FileViewerService.openFile(resource: resource, context: context);
-  }
-
-  // For future AI features
-  void _showAiOptions(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      builder: (context) => Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ListTile(
-            leading: const Icon(Icons.summarize),
-            title: const Text('AI Summary'),
-            onTap: () {
-              Navigator.pop(context);
-              // TODO: Call AI summarizer
-              _generateSummary(context);
-            },
-          ),
-          ListTile(
-            leading: const Icon(Icons.auto_awesome),
-            title: const Text('AI Tags'),
-            onTap: () {
-              Navigator.pop(context);
-              // TODO: Call AI tagger
-              _generateTags(context);
-            },
-          ),
-          ListTile(
-            leading: const Icon(Icons.chat),
-            title: const Text('Ask AI Tutor'),
-            onTap: () {
-              Navigator.pop(context);
-              // TODO: Open RAG chatbot with this resource
-              _openAiChat(context);
-            },
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _generateSummary(BuildContext context) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('AI Summary feature coming soon!')),
-    );
-  }
-
-  void _generateTags(BuildContext context) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('AI Tagging feature coming soon!')),
-    );
-  }
-
-  void _openAiChat(BuildContext context) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('AI Tutor feature coming soon!')),
-    );
-  }
+    required this.onSummarize,
+    required this.onGenerateQuiz,
+    required this.onExtractConcepts,
+    this.isLoadingSummary = false,
+    this.isLoadingQuiz = false,
+    this.isLoadingConcepts = false,
+    this.hasSummary = false,
+    this.hasQuiz = false,
+    this.hasConcepts = false,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      elevation: 2,
-      margin: const EdgeInsets.symmetric(vertical: 8),
-      child: InkWell(
-        onTap: () => _openFile(context),
-        onLongPress: showAiOptions ? () => _showAiOptions(context) : null,
-        borderRadius: BorderRadius.circular(8),
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: () {
+        // Safety check
+        if (resource.fileUrl == null || resource.fileUrl!.isEmpty) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text('File not available')));
+          return;
+        }
+
+        FileViewerService.openFile(resource: resource, context: context);
+      },
+      child: Card(
+        margin: const EdgeInsets.only(bottom: 12),
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // Resource Header
               Row(
                 children: [
                   HugeIcon(
@@ -101,96 +65,177 @@ class ResourceCard extends StatelessWidget {
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: Text(
-                      resource.name,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w500,
-                      ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          resource.name,
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '${resource.type.displayName}',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Colors.grey[600],
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  if (showAiOptions) ...[
-                    IconButton(
-                      icon: const Icon(Icons.auto_awesome, size: 20),
-                      onPressed: () => _showAiOptions(context),
-                      tooltip: 'AI Options',
-                    ),
-                  ],
-                  PopupMenuButton(
+                  PopupMenuButton<String>(
+                    onSelected: (value) {
+                      switch (value) {
+                        case 'summary':
+                          onSummarize();
+                          break;
+                        case 'quiz':
+                          onGenerateQuiz();
+                          break;
+                        case 'concepts':
+                          onExtractConcepts();
+                          break;
+                        case 'edit':
+                          onEdit();
+                          break;
+                        case 'delete':
+                          onDelete();
+                          break;
+                      }
+                    },
                     itemBuilder: (context) => [
                       PopupMenuItem(
-                        child: const Row(
+                        value: 'summary',
+                        child: Row(
                           children: [
                             HugeIcon(
-                              icon: HugeIcons.strokeRoundedEdit01,
-                              color: Colors.black,
+                              icon: HugeIcons.strokeRoundedBrain01,
+                              size: 18,
+                              color: hasSummary ? Colors.green : Colors.grey,
                             ),
-                            SizedBox(width: 8),
-                            Text('Edit'),
+                            const SizedBox(width: 8),
+                            Text(
+                              'AI Summary${hasSummary ? ' ✓' : ''}',
+                              style: TextStyle(
+                                color: hasSummary ? Colors.green : null,
+                              ),
+                            ),
                           ],
                         ),
-                        onTap: onEdit,
                       ),
                       PopupMenuItem(
-                        child: const Row(
+                        value: 'quiz',
+                        child: Row(
                           children: [
                             HugeIcon(
-                              icon: HugeIcons.strokeRoundedDelete01,
-                              color: Colors.red,
+                              icon: HugeIcons.strokeRoundedCheckmarkSquare01,
+                              size: 18,
+                              color: hasQuiz ? Colors.green : Colors.grey,
                             ),
-                            SizedBox(width: 8),
-                            Text('Delete'),
+                            const SizedBox(width: 8),
+                            Text(
+                              'Generate Quiz${hasQuiz ? ' ✓' : ''}',
+                              style: TextStyle(
+                                color: hasQuiz ? Colors.green : null,
+                              ),
+                            ),
                           ],
                         ),
-                        onTap: onDelete,
                       ),
-                    ],
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Added: ${_formatDate(resource.createdAt)}',
-                style: TextStyle(color: Colors.grey[600], fontSize: 12),
-              ),
-              if (resource.fileName != null &&
-                  resource.fileName!.isNotEmpty) ...[
-                const SizedBox(height: 4),
-                Text(
-                  'File: ${resource.fileName}',
-                  style: TextStyle(color: Colors.grey[600], fontSize: 12),
-                ),
-                if (resource.fileSize != null) ...[
-                  Text(
-                    'Size: ${_formatFileSize(resource.fileSize!)}',
-                    style: TextStyle(color: Colors.grey[600], fontSize: 12),
-                  ),
-                ],
-                const SizedBox(height: 4),
-                Row(
-                  children: [
-                    Text(
-                      'Tap to view',
-                      style: TextStyle(
-                        color: Colors.blue[600],
-                        fontSize: 11,
-                        fontStyle: FontStyle.italic,
+                      PopupMenuItem(
+                        value: 'concepts',
+                        child: Row(
+                          children: [
+                            HugeIcon(
+                              icon: HugeIcons.strokeRoundedKey01,
+                              size: 18,
+                              color: hasConcepts ? Colors.green : Colors.grey,
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              'Key Concepts${hasConcepts ? ' ✓' : ''}',
+                              style: TextStyle(
+                                color: hasConcepts ? Colors.green : null,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                    if (showAiOptions) ...[
-                      const SizedBox(width: 8),
-                      Text(
-                        'Long press for AI',
-                        style: TextStyle(
-                          color: Colors.purple[600],
-                          fontSize: 11,
-                          fontStyle: FontStyle.italic,
+                      const PopupMenuDivider(),
+                      PopupMenuItem(
+                        value: 'edit',
+                        child: Row(
+                          children: [
+                            const HugeIcon(
+                              icon: HugeIcons.strokeRoundedEdit01,
+                              size: 18,
+                              color: Colors.blue,
+                            ),
+                            const SizedBox(width: 8),
+                            const Text('Edit'),
+                          ],
+                        ),
+                      ),
+                      PopupMenuItem(
+                        value: 'delete',
+                        child: Row(
+                          children: [
+                            const HugeIcon(
+                              icon: HugeIcons.strokeRoundedDelete01,
+                              size: 18,
+                              color: Colors.red,
+                            ),
+                            const SizedBox(width: 8),
+                            const Text(
+                              'Delete',
+                              style: TextStyle(color: Colors.red),
+                            ),
+                          ],
                         ),
                       ),
                     ],
-                  ],
-                ),
-              ],
+                  ),
+                ],
+              ),
+
+              // AI Action Buttons
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: _buildAIButton(
+                      icon: HugeIcons.strokeRoundedBrain01,
+                      label: 'Summary',
+                      isLoading: isLoadingSummary,
+                      isCompleted: hasSummary,
+                      onPressed: onSummarize,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _buildAIButton(
+                      icon: HugeIcons.strokeRoundedCheckmarkSquare01,
+                      label: 'Quiz',
+                      isLoading: isLoadingQuiz,
+                      isCompleted: hasQuiz,
+                      onPressed: onGenerateQuiz,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _buildAIButton(
+                      icon: HugeIcons.strokeRoundedKey01,
+                      label: 'Concepts',
+                      isLoading: isLoadingConcepts,
+                      isCompleted: hasConcepts,
+                      onPressed: onExtractConcepts,
+                    ),
+                  ),
+                ],
+              ),
             ],
           ),
         ),
@@ -198,13 +243,34 @@ class ResourceCard extends StatelessWidget {
     );
   }
 
-  String _formatDate(DateTime date) {
-    return '${date.day}/${date.month}/${date.year}';
-  }
-
-  String _formatFileSize(int bytes) {
-    if (bytes < 1024) return '$bytes B';
-    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
-    return '${(bytes / 1024 / 1024).toStringAsFixed(2)} MB';
+  Widget _buildAIButton({
+    required IconData icon,
+    required String label,
+    required bool isLoading,
+    required bool isCompleted,
+    required VoidCallback onPressed,
+  }) {
+    return OutlinedButton.icon(
+      onPressed: isLoading ? null : onPressed,
+      icon: isLoading
+          ? const SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : HugeIcon(
+              icon: icon,
+              size: 16,
+              color: isCompleted ? Colors.green.shade700 : Colors.black87,
+            ),
+      label: Text(
+        isLoading ? '...' : label,
+        style: TextStyle(color: isCompleted ? Colors.green : null),
+      ),
+      style: OutlinedButton.styleFrom(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        side: BorderSide(color: isCompleted ? Colors.green : Colors.grey[300]!),
+      ),
+    );
   }
 }

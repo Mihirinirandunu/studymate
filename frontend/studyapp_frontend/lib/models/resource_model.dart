@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 
 class Resource {
@@ -29,21 +31,67 @@ class Resource {
   });
 
   factory Resource.fromJson(Map<String, dynamic> json) {
+    // Helper to extract string from MongoDB ObjectId
+    String extractId(dynamic id) {
+      if (id == null) return '';
+
+      if (id is String) {
+        return id;
+      }
+      // Handle MongoDB ObjectId object like {'$oid': '...'}
+      else if (id is Map<String, dynamic>) {
+        if (id.containsKey('\$oid')) {
+          return id['\$oid'].toString();
+        } else if (id.containsKey('_id')) {
+          return extractId(id['_id']); // Recursively extract
+        } else if (id.containsKey('id')) {
+          return id['id'].toString();
+        }
+      }
+      return id.toString();
+    }
+
+    // Helper to extract any MongoDB object
+    dynamic extractMongoValue(dynamic value) {
+      if (value == null) return null;
+
+      if (value is Map<String, dynamic>) {
+        // Check if it's a MongoDB ObjectId
+        if (value.containsKey('\$oid')) {
+          return value['\$oid'].toString();
+        }
+        // Check if it's a MongoDB Date
+        else if (value.containsKey('\$date')) {
+          final dateValue = value['\$date'];
+          if (dateValue is String) {
+            return DateTime.tryParse(dateValue) ?? DateTime.now();
+          } else if (dateValue is int) {
+            return DateTime.fromMillisecondsSinceEpoch(dateValue);
+          }
+        }
+      }
+      return value;
+    }
+
     DateTime parseCreatedAt(dynamic date) {
       try {
-        if (date is String) {
-          return DateTime.parse(date);
-        } else if (date is int) {
-          return DateTime.fromMillisecondsSinceEpoch(date);
+        final extracted = extractMongoValue(date);
+
+        if (extracted is String) {
+          return DateTime.parse(extracted);
+        } else if (extracted is int) {
+          return DateTime.fromMillisecondsSinceEpoch(extracted);
+        } else if (extracted is DateTime) {
+          return extracted;
         } else {
           return DateTime.now();
         }
       } catch (e) {
+        print('⚠️ Error parsing createdAt: $e, value: $date');
         return DateTime.now();
       }
     }
 
-    // Handle type parsing safely
     ResourceType parseType(dynamic type) {
       try {
         if (type is String) {
@@ -214,6 +262,44 @@ extension ResourceTypeExtension on ResourceType {
         return ['audio/mpeg', 'audio/wav', 'audio/mp4'];
       case ResourceType.photo:
         return ['image/jpeg', 'image/png', 'image/gif'];
+    }
+  }
+
+  void testResourceParsing() async {
+    print('🧪 Testing resource parsing...');
+
+    // Simulate the backend response
+    final mockResponse = '''
+  [
+    {
+      "_id": {"\$oid": "6957828759384bbbc6ebbd00"},
+      "name": "letter",
+      "type": "doc",
+      "subjectId": {"\$oid": "690b8c7eef747fbfba977b66"},
+      "userId": {"\$oid": "690839f68723b29ca06bc9b3"},
+      "fileName": "letter-1.pdf",
+      "fileSize": 468984,
+      "fileUrl": "/uploads/file-1767342726925-441641734.pdf",
+      "mimeType": "application/octet-stream",
+      "createdAt": {"\$date": "2026-01-02T08:32:07.120Z"},
+      "__v": 0
+    }
+  ]
+  ''';
+
+    try {
+      final data = json.decode(mockResponse);
+      final resource = Resource.fromJson(data[0]);
+
+      print('✅ Parsed successfully:');
+      print('  ID: ${resource.id}');
+      print('  Name: ${resource.name}');
+      print('  Type: ${resource.type}');
+      print('  Subject ID: ${resource.subjectId}');
+      print('  User ID: ${resource.userId}');
+      print('  File URL: ${resource.fileUrl}');
+    } catch (e) {
+      print('❌ Parse failed: $e');
     }
   }
 }

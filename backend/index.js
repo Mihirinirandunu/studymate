@@ -1,10 +1,14 @@
-// 1. Import all the necessary packages
+import dotenv from 'dotenv';
+dotenv.config();
+import path from 'path';
+
+
 const express = require('express');
 const mongoose = require('mongoose');
 const cors = require('cors');
 const bcrypt = require('bcryptjs'); // For hashing passwords
 const jwt = require('jsonwebtoken'); // For auth tokens
-
+const aiRoutes = require('./routes/ai.routes');
 
 // Import the Note model
 const authMiddleware = require('./authMiddleware');
@@ -15,15 +19,26 @@ const studyRoutes = require('./routes/studyRoutes');
 const JWT_SECRET = 'seebWABdCdgGcmqy'; 
 
 const app = express();
+app.use(cors());
+app.use(express.json());
 
-app.use(cors()); 
+// Load environment variables
+const PORT = process.env.PORT || 3002;
+const MONGODB_URI = process.env.MONGODB_URI || 'mongodb+srv://mihirinirandunu_db_user:seebWABdCdgGcmqy@cluster0.jtukqq8.mongodb.net/';
+const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:3002';
+
+app.use(cors({
+  origin: ['http://localhost:8080', 'http://10.0.2.2:3002', 'http://localhost:3002', 'http://192.168.1.21:3002'],
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'Accept']
+})); 
 app.use(express.json()); 
 
-app.use('/api/resources', require('./routes/resources'));
-app.use('/api/upload', require('./routes/upload'));
-app.use('/api/study', require('./routes/studyRoutes'))
-
-app.use('/uploads', express.static('uploads'));
+app.use((err, req, res, next) => {
+  console.log(`${new Date().toISOString()} - ${req.method} ${req.url}`);
+  next();
+  });
 
 // 4. Connect to MongoDB
 const mongoURI = 'mongodb+srv://mihirinirandunu_db_user:seebWABdCdgGcmqy@cluster0.jtukqq8.mongodb.net/';
@@ -42,6 +57,61 @@ app.get('/api', (req, res) => {
   res.json({ message: 'StudyApp API is working!' });
 });
 
+app.get('/health', (req, res) => {
+  res.json({ 
+    status: 'OK', 
+    timestamp: new Date().toISOString(),
+    database: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected',
+    uptime: process.uptime()
+  });
+});
+
+app.get('/api/ai/test', (req, res) => {
+  res.json({ 
+    success: true, 
+    message: 'AI endpoint is working',
+    note: 'Make sure OPENAI_API_KEY is set in .env file'
+  });
+});
+
+app.use('/api/resources', require('./routes/resources'));
+app.use('/api/upload', require('./routes/upload'));
+app.use('/api/study', require('./routes/studyRoutes'))
+app.use('/api/ai', aiRoutes);
+app.use('/uploads', express.static(path.join(process.cwd(), 'uploads')));
+
+app.use((err, req, res, next) => {
+  console.error('🔥 Server Error:', {
+    message: err.message,
+    stack: err.stack,
+    url: req.url,
+    method: req.method,
+    body: req.body
+  });
+  
+  res.status(err.status || 500).json({
+    success: false,
+    error: process.env.NODE_ENV === 'production' 
+      ? 'Internal server error' 
+      : err.message,
+    ...(process.env.NODE_ENV === 'development' && { stack: err.stack })
+  });
+});
+if (require.main === module) {
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`
+🚀 StudyApp Backend Server Started!
+📡 Port: ${PORT}
+🌍 URL: http://localhost:${PORT}
+🔗 Frontend: ${FRONTEND_URL}
+🗄️  Database: ${mongoose.connection.readyState === 1 ? 'Connected ✅' : 'Disconnected ❌'}
+🤖 AI Endpoint: http://localhost:${PORT}/api/ai/generate-subtasks
+🏥 Health Check: http://localhost:${PORT}/health
+📊 API Info: http://localhost:${PORT}/api
+    `);
+  });
+}
+module.exports = app;
 // --- REGISTER a new user ---
 app.post('/api/register', async (req, res) => {
   try {
@@ -162,9 +232,3 @@ app.delete('/api/subjects/:id', authMiddleware, async (req, res) => {
 });
 
 
-// 6. Start the server
-
-const PORT = 3002;
-app.listen(PORT, '0.0.0.0', () => {
-  console.log(`Server running on port ${PORT}`);
-});
