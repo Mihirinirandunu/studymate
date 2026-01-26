@@ -612,7 +612,7 @@ class _WorkingTimerV3State extends State<WorkingTimerV3> {
             alignment: Alignment.centerRight,
             child: ConfettiWidget(
               confettiController: _confettiController,
-              blastDirection: 3.14, 
+              blastDirection: 3.14,
               emissionFrequency: 0.05,
               numberOfParticles: 10,
               gravity: 0.1,

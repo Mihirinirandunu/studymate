@@ -1,7 +1,5 @@
-import dotenv from 'dotenv';
-dotenv.config();
-import path from 'path';
-
+const dotenv = require('dotenv');
+const path = require('path');
 
 const express = require('express');
 const mongoose = require('mongoose');
@@ -19,7 +17,6 @@ const studyRoutes = require('./routes/studyRoutes');
 const JWT_SECRET = 'seebWABdCdgGcmqy'; 
 
 const app = express();
-app.use(cors());
 app.use(express.json());
 
 // Load environment variables
